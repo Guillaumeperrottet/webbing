@@ -21,16 +21,13 @@ export function Footer() {
         </div>
         <div className="footer-details">
           <a href="mailto:gp@webbing.ch">gp@webbing.ch</a>
-          <address>Rue de Battentin 1, 1630 Bulle, Suisse</address>
+          <address>Rue de Battentin 1, 1630 Bulle</address>
           <a href="https://github.com/Guillaumeperrottet" target="_blank" rel="noopener noreferrer" aria-label="Voir les projets de Guillaume Perrottet sur GitHub (nouvel onglet)">GitHub</a>
         </div>
         <div className="footer-bottom">
           <p>© {new Date().getFullYear()} Webbing</p>
           <a href="/#main">Retour en haut</a>
         </div>
-        <p className="footer-app-store-notice">
-          Apple, le logo Apple, iPhone et App Store sont des marques d’Apple Inc., déposées aux États-Unis et dans d’autres pays.
-        </p>
       </div>
     </footer>
   );

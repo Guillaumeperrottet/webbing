@@ -218,7 +218,6 @@ export function ProjectShowcase() {
                       </ul>
                       {(project.id === "openwind" || project.id === "mypapers") && <p className="showcase-partner"><AppStoreBadge app={project.id} /></p>}
                       {project.id === "selfcamp" && <p className="showcase-partner">En collaboration avec <a href="https://fribourg.ch/fr/uft-ftv/" target="_blank" rel="noopener noreferrer">l’Union fribourgeoise du Tourisme</a>.</p>}
-                      {"year" in project && <p className="project-year">Réalisation {project.year}</p>}
                       <ProjectContactLink section="realisation" project={project.name}>Parlons de votre besoin</ProjectContactLink>
                     </div>
                   </article>

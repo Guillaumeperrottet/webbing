@@ -8,7 +8,8 @@ export const projectPresentations = {
     description: "Une solution complète pour créer des aires de camping-car qui bénéficient aux communes, aux régions et aux vanlifers.",
     features: ["Carte des aires", "Réservation en ligne", "Paiement en ligne"],
     screenshot: { src: "/selfcamp_accueil.png", width: 3004, height: 1922, alt: "Page d’accueil de Selfcamp avec la recherche d’aires de camping-car", mobile: { src: "/projects/static/selfcamp-mobile.jpg", width: 375, height: 812 } },
-    secondaryScreenshot: { label: "Carte des aires", src: "/projects/selfcamp-map.jpg", width: 1440, height: 900, alt: "Selfcamp : la carte des aires et leurs emplacements", mobile: { src: "/projects/static/selfcamp-map-mobile.jpg", width: 390, height: 844 } },
+    // Public establishment page captured 2026-11-30: /establishment/la-berra.
+    secondaryScreenshot: { label: "La Berra", src: "/projects/selfcamp-la-berra-desktop.jpg", width: 1425, height: 990, alt: "Selfcamp : la fiche de l’aire de La Berra à La Roche, avec ses photos, ses informations et son accès à la réservation", mobile: { src: "/projects/selfcamp-la-berra-mobile.jpg", width: 375, height: 812 } },
   },
   openwind: {
     description: "Une application pour consulter le vent, les prévisions et les webcams d’un spot.",
@@ -17,8 +18,9 @@ export const projectPresentations = {
     secondaryScreenshot: { label: "Mesures du vent", src: "/projects/openwind/observations-desktop.jpg", width: 937, height: 811, alt: "Openwind : mesures du vent et graphique des conditions à Morlon", mobile: { src: "/projects/openwind/observations-mobile.jpg", width: 343, height: 391 } },
   },
   wisp: {
-    description: "Une application de partage et de gestion de fichiers, hébergée en Suisse.",
-    features: ["Partage par lien", "Dossiers et tags", "Bibliothèque privée"],
+    description: "Une bibliothèque pour organiser ses fichiers, les partager en équipe et éditer des documents en ligne. Fichiers stockés en Suisse.",
+    features: ["Bibliothèque privée", "Espaces collaboratifs", "Édition Office en ligne"],
+    // Checked on Wisp's public homepage, pricing/Office FAQ and application code, 2026-11-30.
     screenshot: { src: "/projects/wisp/home-desktop.jpg", width: 1800, height: 1036, alt: "Page d’accueil de Wisp avec l’envoi de fichiers par lien", mobile: { src: "/projects/wisp/home-mobile.jpg", width: 380, height: 822 } },
     secondaryScreenshot: { label: "Bibliothèque", src: "/projects/wisp/library-anonymized-desktop.jpg", width: 1647, height: 955, alt: "Wisp : bibliothèque privée et classement par dossiers, avec des noms fictifs", mobile: { src: "/projects/wisp/library-anonymized-mobile.jpg", width: 853, height: 1844 } },
   },

@@ -7,10 +7,10 @@ export const applications = [
     image: "/projects/openwind/observations-desktop.jpg", width: 937, height: 811,
   },
   {
-    id: "wisp", name: "Wisp", url: "https://wisp.ch/", category: "Bibliothèque et transfert de fichiers",
-    benefit: "Partager ses fichiers, simplement.",
-    description: "Envoyez vos fichiers par lien, sans compte ni adresse e-mail. Wisp propose aussi une bibliothèque privée pour les conserver et les organiser par dossiers et tags, avec hébergement en Suisse. Les offres collaboratives ajoutent les espaces d’équipe et l’édition Office avec Collabora.",
-    // Positioning: https://wisp.ch/, /pricing and /download, read 2026-11-04.
+    id: "wisp", name: "Wisp", url: "https://wisp.ch/", category: "Fichiers et travail collaboratif",
+    benefit: "Organiser ses fichiers et travailler ensemble.",
+    description: "Wisp réunit une bibliothèque privée pour classer ses fichiers, des espaces collaboratifs avec des droits d’accès et l’édition de documents Office en ligne avec les offres Pro et Team. Les fichiers sont stockés en Suisse. Le transfert par lien reste disponible pour les envois ponctuels.",
+    // Positioning: https://wisp.ch/, /pricing and /download, read 2026-11-30.
     image: "/projects/wisp/transfer-selected-desktop.jpg", width: 432, height: 330,
   },
   {
@@ -82,7 +82,7 @@ export const showcaseProjects = [
   ...applications.map((app) => ({
     ...app,
     application: true,
-    features: app.id === "openwind" ? ["Balises et prévisions", "Articles et guides", "App iPhone et iPad", "Open source"] : app.id === "wisp" ? ["Bibliothèque de fichiers", "Transfert par lien", "Hébergement suisse"] : ["Notes et projets", "Tâches et plans", "Agenda et communication", "App iPhone"],
+    features: app.id === "openwind" ? ["Balises et prévisions", "Articles et guides", "App iPhone et iPad", "Open source"] : app.id === "wisp" ? ["Bibliothèque privée", "Espaces collaboratifs", "Édition Office en ligne"] : ["Notes et projets", "Tâches et plans", "Agenda et communication", "App iPhone"],
     screens: app.id === "openwind" ? [
       { label: "Découvrir", src: "/projects/openwind/observations-desktop.jpg", alt: "Openwind : balises de vent, prévisions, articles et projet open source", width: 937, height: 811 },
       { label: "Prévisions", src: "/projects/openwind/forecast-desktop.jpg", alt: "Prévisions de modèle Open-Meteo à Morlon, capturées le 3 novembre 2026", width: 937, height: 549 },

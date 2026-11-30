@@ -62,7 +62,7 @@ export const caseStudies: readonly ProjectCaseStudy[] = [
   {
     id: "etude-wisp",
     projectId: "wisp",
-    title: "Partager ses fichiers en gardant le choix.",
+    title: "Un espace indépendant pour ses fichiers et son équipe.",
     summary: "Pourquoi Wisp ?",
     facts: [
       {
@@ -71,16 +71,17 @@ export const caseStudies: readonly ProjectCaseStudy[] = [
       },
       {
         label: "La réponse",
-        text: "Envoyer des fichiers par lien, sans compte pour un transfert ponctuel, ou les conserver dans une bibliothèque privée, avec des dossiers et des tags pour les retrouver.",
+        text: "Classer ses photos et documents dans une bibliothèque privée, les retrouver avec des dossiers et des tags, puis travailler dans des espaces partagés avec des droits d’accès pour chaque membre. Le transfert par lien reste disponible pour les envois ponctuels.",
       },
       {
-        label: "Le choix du stockage",
-        text: "Les fichiers sont stockés en Suisse. Les liens temporaires servent aux envois ponctuels ; la bibliothèque permet de garder et d’organiser les documents utiles au quotidien.",
+        label: "Travailler sur les documents",
+        text: "Les offres Pro et Team permettent aussi d’éditer les documents Word, Excel et PowerPoint dans le navigateur avec Collabora, sans installer Microsoft Office. Les fichiers sont stockés en Suisse.",
       },
     ],
     proof: { label: "Découvrir Wisp", href: "https://wisp.ch/" },
-    // Motivation supplied by Guillaume on 2026-11-27. Public features re-read on /
-    // and /legal/privacy: Swiss storage applies to files; account data is hosted in Europe.
+    // Motivation supplied by Guillaume on 2026-11-27. Homepage, /pricing (Office FAQ),
+    // /download and application code re-read 2026-11-30. No authenticated account tour.
+    // Swiss storage applies to files; account data is hosted in Europe.
     // Do not imply the entire infrastructure is Swiss or free of American providers.
   },
   {

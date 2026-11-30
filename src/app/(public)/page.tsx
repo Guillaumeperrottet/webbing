@@ -47,7 +47,7 @@ export default function HomePage() {
         <div className="site-container studio-grid">
           <figure className="studio-person">
             <div className="studio-portrait-window"><Image src="/guillaume-portrait.jpg" alt="Guillaume Perrottet" width={341} height={341} sizes="(max-width: 640px) 144px, 264px" draggable={false} /><span className="studio-nose" data-ball-anchor="studio" aria-hidden="true" /></div>
-            <figcaption>Guillaume Perrottet <span>Webbing</span></figcaption>
+            <figcaption>Guillaume Perrottet</figcaption>
           </figure>
           <div className="studio-copy">
             <p className="section-kicker">Le studio</p>

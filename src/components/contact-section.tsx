@@ -206,7 +206,7 @@ export function ContactSection() {
               )}
              </Button>
              <p id="contact-next-steps" className="max-w-prose text-base leading-relaxed text-muted-foreground">
-               Guillaume vous recontactera pour échanger sur votre projet et définir ensemble les prochaines étapes.
+               Réponse sous 24 h.
              </p>
             </div>
             {submitError && (

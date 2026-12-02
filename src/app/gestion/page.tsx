@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AppWindow, DatabaseBackup, Wrench, Cable, ShieldCheck, BookOpen, Server, Cloud, Database, GitPullRequestArrow } from "lucide-react";
+import { Activity, AppWindow, DatabaseBackup, Wrench, Cable, ShieldCheck, BookOpen, Server, Cloud, Database, GitPullRequestArrow, FileCheck2, ReceiptText, UsersRound, BarChart3 } from "lucide-react";
 import { requireAdmin } from "@/lib/gestion/access";
 import { overview, type Application } from "@/lib/gestion/data";
 import { Logout, Refresh, CollectorSetup } from "@/components/gestion/controls";
@@ -24,20 +24,23 @@ import { dependencyDeliveries } from "@/lib/gestion/dependency-deliveries";
 import { dependencyRepositoryName } from "@/lib/gestion/dependency-workflow";
 import { projectMonitorData } from "@/lib/gestion/project-monitor";
 import { ProjectMonitorDashboard } from "@/components/gestion/project-monitor";
+import { BillingPage } from "@/components/gestion/billing/page";
 export const maxDuration=180;
 
 const sections = [
+  ["devis", "Devis", FileCheck2], ["factures", "Factures", ReceiptText], ["clients", "Clients", UsersRound], ["activite", "Bilan annuel", BarChart3],
   ["ensemble", "Vue d’ensemble", Activity], ["applications", "Applications", AppWindow], ["deploiements", "Déploiements", Cloud], ["bases", "Bases de données", Database], ["sauvegardes", "Sauvegardes", DatabaseBackup],
   ["dependances", "Mises à jour", GitPullRequestArrow], ["maintenance", "Inventaire technique", Wrench], ["connexions", "Connexions", Cable], ["securite", "Sécurité", ShieldCheck], ["journal", "Journal", BookOpen],
 ] as const;
 function Badge({ label, state }: { label: string; state: string }) { return <span className={`ops-badge ops-state-${state}`}>{label}</span>; }
 function Name({ app }: { app: Application }) { return <div className="ops-app-name"><span className="ops-app-initial" aria-hidden="true">{app.name[0].toUpperCase()}</span><div><strong>{app.name}</strong><span className="ops-muted">{app.environment === "staging" ? "Staging" : "Production"}{app.url ? ` · ${new URL(app.url).hostname}` : " · Domaine à renseigner"}</span></div></div>; }
-export default async function Gestion({ searchParams }: { searchParams: Promise<{ vue?: string; filtre?: string; page?: string; depot?: string; recherche?: string; application?: string; retour?: string; mode?: string }> }) {
+export default async function Gestion({ searchParams }: { searchParams: Promise<{ vue?: string; filtre?: string; page?: string; depot?: string; recherche?: string; application?: string; retour?: string; mode?: string; document?: string; client?: string; annee?: string }> }) {
   const session = await requireAdmin();
   const params=await searchParams;
   const requested = params.vue || "ensemble";
   const view = sections.find((s) => s[0] === requested)?.[0] || "ensemble";
   const title = sections.find((s) => s[0] === view)![1];
+  if (view === "devis" || view === "factures" || view === "clients" || view === "activite") return <BillingPage view={view} email={session.user.email} documentId={params.document} clientId={params.client} year={params.annee} />;
   const manualDependencies = view === "dependances" && params.mode === "manuel";
   const [{ apps, collectors, audit }, providerConnections, databaseProjects, deploymentHistory, dependencies, batches, publications, releases, personalRules, deliveries] = await Promise.all([overview(), view === "connexions" ? integrations() : Promise.resolve([]), ["bases", "connexions"].includes(view) ? supabaseProjects() : Promise.resolve([]), view === "deploiements" ? deployments() : Promise.resolve([]), dependencyData(), manualDependencies ? dependencyBatchData(session.user.email) : Promise.resolve([]), ["deploiements", "connexions"].includes(view) ? releaseConnections() : Promise.resolve([]), view === "deploiements" ? releaseHistory(session.user.email) : Promise.resolve([]), ownerPublicationRules(), manualDependencies ? dependencyDeliveries() : Promise.resolve([])]);
   const returnRepository = dependencies.repositories.find(repo => repo.full_name === params.retour)?.full_name || "";

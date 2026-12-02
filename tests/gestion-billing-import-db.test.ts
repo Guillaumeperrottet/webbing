@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { Pool } from "pg";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { BillingStore } from "../src/lib/gestion/billing/store";
+import { defaultSettings, emptyBody, swissToday } from "../src/lib/gestion/billing/model";
+const connectionString = process.env.WEBBING_BILLING_TEST_DATABASE_URL;
+test("historical invoice import is idempotent, immutable and isolated from new numbering", { skip: !connectionString }, async () => {
+  const url = new URL(connectionString!); assert.ok(["localhost","127.0.0.1"].includes(url.hostname)); assert.equal(url.pathname,"/billing_qa");
+  const schema="imports_"+randomUUID().replaceAll("-","");
+  const admin=new Pool({connectionString,ssl:false}); await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool=new Pool({connectionString,ssl:false,options:`-c search_path=${schema}`,max:4});
+  const store=new BillingStore(pool,async()=>Buffer.from("%PDF-fixture"));
+  const actor="import-qa@example.invalid";
+  try {
+    for (const name of ["005-billing.sql","006-imported-invoices.sql"]) await pool.query(readFileSync("scripts/gestion/migrations/"+name,"utf8"));
+    const source=await PDFDocument.create(),font=await source.embedFont(StandardFonts.Helvetica);
+    source.addPage().drawText("Original invoice",{font});source.addPage().drawText("Excluded page",{font});
+    const bytes=await source.save();
+    const input={id:randomUUID(),number:"20260915-1",clientName:"Client historique",clientAddress:"",project:"Projet historique",subject:"Prestations",date:"2026-09-15",dueDate:"2026-10-15",totalCents:297455,payment:"paid",paidDate:null};
+    const [a,b]=await Promise.all([store.importInvoice(input,bytes,"invoice.pdf",actor),store.importInvoice({...input,id:randomUUID()},bytes,"invoice.pdf",actor)]);
+    assert.equal(a,b);assert.equal((await store.list()).documents.length,1);
+    const record=await store.get(a); assert.equal(record.origin,"imported");assert.equal(record.status,"paid");assert.equal(record.paidDate,null);assert.equal(record.number,"20260915-1");
+    const original=(await store.pdf(a)).bytes;
+    assert.equal((await PDFDocument.load(original)).getPageCount(),1);
+    await assert.rejects(()=>store.importInvoice({...input,id:randomUUID(),totalCents:1},bytes,"invoice.pdf",actor),/existe déjà/);
+    await assert.rejects(()=>pool.query("UPDATE ops_billing_imported_invoices SET pdf=$2 WHERE id=$1",[a,Buffer.from("modified")]),/immutable/);
+    await assert.rejects(()=>pool.query("DELETE FROM ops_billing_imported_invoices WHERE id=$1",[a]),/retained/);
+    await assert.rejects(()=>store.duplicate(a,randomUUID(),actor),/original importé/);
+    await assert.rejects(()=>store.save(a,"invoice",record.body,null,actor),/importée/);
+    await store.transition(a,1,"issued",null,actor);assert.equal((await store.get(a)).paidDate,null);
+    await store.transition(a,2,"paid",null,actor);assert.deepEqual((await store.pdf(a)).bytes,original);
+    await store.transition(a,3,"paid","2026-09-20",actor);
+    assert.equal((await store.get(a)).paidDate,"2026-09-20");
+    await assert.rejects(()=>store.transition(a,4,"paid","2026-09-01",actor),/date de paiement/);
+    const historicalClient=(await store.list()).clients.find(c=>c.id===record.body.client.id)!;
+    assert.equal(await store.saveClient({...historicalClient,address:"Adresse actuelle du client"},historicalClient,actor),0);
+    assert.deepEqual((await store.get(a)).body,record.body,"editing the directory preserves historical invoice coordinates");
+    assert.deepEqual((await store.pdf(a)).bytes,original);
+    // Importing an existing automatic-format number advances its counter.
+    const second=await PDFDocument.create();second.addPage().drawText("Different invoice",{font:await second.embedFont(StandardFonts.Helvetica)});
+    await store.importInvoice({...input,id:randomUUID(),number:"F-2026-005"},await second.save(),"second.pdf",actor);
+    await store.saveSettings({...defaultSettings,iban:"CH4431999123000889012",payeeAddress:"Adresse de démonstration"},actor);
+    const body=emptyBody(swissToday(),defaultSettings);body.client={name:"Client nouveau",address:"Bulle",email:""};body.items=[{description:"Prestation",quantity:1,unit:"forfait",unitPriceCents:10000}];body.date="2026-12-02";body.dueDate="2027-01-01";
+    const id=randomUUID();await store.save(id,"invoice",body,null,actor);assert.equal(await store.issue(id,1,actor),"F-2026-006");
+    const clash=randomUUID();await store.save(clash,"invoice",{...body,requestedNumber:"20260915-1"},null,actor);
+    await assert.rejects(()=>store.issue(clash,1,actor),/facture importée/);
+    assert.equal((await store.get(clash)).status,"draft");
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM ops_billing_import_events")).rows[0].n,5);
+  } finally {await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
+});

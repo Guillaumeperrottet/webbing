@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
+  serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
+    "/gestion": ["./config/webbing-ops-ca.crt", "./public/fonts/SF-Pro-Display-Regular.woff", "./public/fonts/SF-Pro-Display-Bold.woff", "./public/webbing_informatique.png"],
+    "/api/gestion/documents/*/pdf": ["./public/fonts/SF-Pro-Display-Regular.woff", "./public/fonts/SF-Pro-Display-Bold.woff", "./public/webbing_informatique.png"],
     "/api/gestion/agent": ["./scripts/gestion/synology-agent.py"],
     "/gestion/**": ["./config/webbing-ops-ca.crt"],
     "/api/gestion/**": ["./config/webbing-ops-ca.crt"],

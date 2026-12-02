@@ -16,7 +16,9 @@ async function main() {
   await plan.runMigrations();
   await database().query(readFileSync("scripts/gestion/schema.sql", "utf8"));
   await database().query(readFileSync("scripts/gestion/migrations/004-owner-publications.sql", "utf8"));
-  console.log("Schéma de gestion et authentification vérifiés.");
+  await database().query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
+  await database().query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+  console.log("Schéma de gestion, devis, factures et authentification vérifiés.");
   await database().end();
 }
 main().catch((error) => { console.error(error.message); process.exitCode = 1; });

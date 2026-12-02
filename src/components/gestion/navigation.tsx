@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Activity, AppWindow, BookOpen, Cable, Cloud, Database, DatabaseBackup, GitPullRequestArrow, Menu, ShieldCheck, Wrench, X } from "lucide-react";
+import { Activity, AppWindow, BookOpen, Cable, Cloud, Database, DatabaseBackup, GitPullRequestArrow, FileCheck2, ReceiptText, UsersRound, BarChart3, Menu, ShieldCheck, Wrench, X } from "lucide-react";
 import { Logout } from "./controls";
 import { navigationGroups } from "@/lib/gestion/navigation";
-const icons = { ensemble: Activity, applications: AppWindow, bases: Database, sauvegardes: DatabaseBackup, dependances: GitPullRequestArrow, deploiements: Cloud, maintenance: Wrench, connexions: Cable, securite: ShieldCheck, journal: BookOpen };
+const icons = { devis: FileCheck2, factures: ReceiptText, clients: UsersRound, activite: BarChart3, ensemble: Activity, applications: AppWindow, bases: Database, sauvegardes: DatabaseBackup, dependances: GitPullRequestArrow, deploiements: Cloud, maintenance: Wrench, connexions: Cable, securite: ShieldCheck, journal: BookOpen };
 
 export function MobileNavigation({ view, counts, email }: { view: string; counts: Record<string, number>; email: string }) {
   const [open, setOpen] = useState(false);

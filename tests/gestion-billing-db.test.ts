@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { Pool } from "pg";
+import { BillingStore } from "../src/lib/gestion/billing/store";
+import { defaultSettings, emptyBody, swissToday } from "../src/lib/gestion/billing/model";
+
+// This suite never reads .env.local or the production database variable.
+const connectionString = process.env.WEBBING_BILLING_TEST_DATABASE_URL;
+test("isolated PostgreSQL: numbering, snapshots, concurrent conversions and deposit balances", { skip: !connectionString }, async () => {
+  const url = new URL(connectionString!);
+  assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
+  assert.equal(url.pathname, "/billing_qa");
+  const schema = "billing_" + randomUUID().replaceAll("-", "");
+  const admin = new Pool({ connectionString, ssl: false });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool = new Pool({ connectionString, ssl: false, options: `-c search_path=${schema}`, max: 5 });
+  let pdfCalls = 0;
+  const store = new BillingStore(pool, async doc => { pdfCalls++; return Buffer.from(`%PDF-fixture ${doc.number} ${JSON.stringify(doc.body)}`); });
+  const actor = "billing-qa@example.invalid";
+  const make = async (kind: "quote" | "invoice", price = 304000) => {
+    const body = emptyBody(swissToday(), defaultSettings);
+    body.client = { name: "Client test", address: "Adresse test\n1630 Bulle", email: "" };
+    body.items = [{ description: "Création de site", quantity: 1, unit: "forfait", unitPriceCents: price }];
+    const id = randomUUID(); await store.save(id, kind, body, null, actor); return store.get(id);
+  };
+  try {
+    await pool.query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
+    await pool.query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+    await store.saveSettings({ ...defaultSettings, iban: "CH4431999123000889012", payeeAddress: "Adresse du titulaire\n1630 Bulle" }, actor);
+    const quote = await make("quote");
+    const [first, retry] = await Promise.all([store.issue(quote.id, 1, actor), store.issue(quote.id, 1, actor)]);
+    assert.equal(first, retry); assert.equal(pdfCalls, 1);
+    const originalPdf = (await store.pdf(quote.id)).bytes;
+    await store.saveSettings({ ...defaultSettings, name: "Nouveau nom", iban: "CH4431999123000889012", payeeAddress: "Adresse" }, actor);
+    assert.deepEqual((await store.pdf(quote.id)).bytes, originalPdf);
+    await assert.rejects(() => store.save(quote.id, "quote", quote.body, 2, actor), /brouillon/);
+    await assert.rejects(() => pool.query("UPDATE ops_billing_documents SET body='{}' WHERE id=$1", [quote.id]), /immutable/);
+    await assert.rejects(() => pool.query("DELETE FROM ops_billing_documents WHERE id=$1", [quote.id]), /retained/);
+    await assert.rejects(() => store.derive(quote.id, randomUUID(), "standard", null, actor), /acceptation/);
+    await store.transition(quote.id, 2, "accepted", null, actor);
+    const depositId = randomUUID();
+    await Promise.all([store.derive(quote.id, depositId, "deposit", 100000, actor), store.derive(quote.id, depositId, "deposit", 100000, actor)]);
+    assert.equal((await store.list()).documents.filter(d => d.sourceQuote === quote.id).length, 1);
+    await assert.rejects(() => store.derive(quote.id, randomUUID(), "balance", null, actor), /brouillon/);
+    await store.issue(depositId, 1, actor);
+    const race = await Promise.allSettled([store.derive(quote.id, randomUUID(), "balance", null, actor), store.derive(quote.id, randomUUID(), "balance", null, actor)]);
+    assert.equal(race.filter(r => r.status === "fulfilled").length, 1, "a single final invoice even with concurrent clicks");
+    const balanceId = (race.find(r => r.status === "fulfilled") as PromiseFulfilledResult<string>).value;
+    const balance = await store.get(balanceId);
+    assert.equal(balance.totalCents, 204000);
+    assert.equal(balance.body.deductions[0].amountCents, 100000);
+    assert.equal(balance.issuer.name, "Nouveau nom", "a derived invoice uses current issuer settings");
+    await store.save(balance.id, "invoice", { ...balance.body, notes: "Dates et remarques ajustables" }, 1, actor);
+    const tampered = { ...balance.body, discountCents: 1000 };
+    await assert.rejects(() => store.save(balance.id, "invoice", tampered, 2, actor), /liés au devis/);
+    await assert.rejects(() => store.transition(depositId, 2, "cancelled", null, actor), /solde/);
+    await store.issue(balanceId, 2, actor);
+    await assert.rejects(() => store.transition(balanceId, 3, "paid", "2026-99-99", actor), /date de paiement valide/);
+    await store.transition(balanceId, 3, "paid", swissToday(), actor);
+    assert.equal((await store.get(balanceId)).paidDate, swissToday());
+    await assert.rejects(() => store.transition(balanceId, 3, "issued", null, actor), /autre onglet/);
+    await store.transition(balanceId, 4, "issued", null, actor);
+    assert.equal((await store.get(balanceId)).paidDate, null);
+    await assert.rejects(() => store.transition(quote.id, 3, "cancelled", null, actor), /factures et brouillons/);
+    const invoiceA = await make("invoice", 11111), invoiceB = await make("invoice", 22222);
+    const numbers = await Promise.all([store.issue(invoiceA.id, 1, actor), store.issue(invoiceB.id, 1, actor)]);
+    assert.notEqual(numbers[0], numbers[1]); assert.ok(numbers.every(n => n.startsWith("F-")));
+    const stale = await make("invoice");
+    await store.save(stale.id, "invoice", { ...stale.body, notes: "Première modification" }, 1, actor);
+    await assert.rejects(() => store.save(stale.id, "invoice", { ...stale.body, notes: "Écrasement" }, 1, actor), /autre onglet/);
+    await assert.rejects(() => store.save(randomUUID(), "invoice", { ...stale.body, deductions: [{ number: "inventé", amountCents: 10 }] }, null, actor), /devis d’origine/);
+    const cancelled = await make("quote"); await store.transition(cancelled.id, 1, "cancelled", null, actor);
+    await assert.rejects(() => store.issue(cancelled.id, 2, actor), /annulé/);
+    const sequence = (await pool.query("SELECT value FROM ops_billing_counters WHERE kind='quote'")).rows[0].value;
+    assert.equal(sequence, 1, "cancelled drafts consume no number");
+    assert.ok((await pool.query("SELECT count(*)::int AS n FROM ops_billing_events")).rows[0].n > 15);
+    const custom = await make("invoice");
+    await store.save(custom.id, "invoice", {...custom.body, requestedNumber:"20261120-2"}, 1, actor);
+    assert.equal(await store.issue(custom.id, 2, actor), "20261120-2");
+    const duplicateId=randomUUID(); await store.duplicate(custom.id,duplicateId,actor);
+    assert.equal((await store.get(duplicateId)).body.requestedNumber, "");
+    const collision=await make("invoice");
+    await store.save(collision.id,"invoice",{...collision.body,requestedNumber:"20261120-2"},1,actor);
+    await assert.rejects(()=>store.issue(collision.id,2,actor),/déjà utilisé/);
+    assert.equal((await store.get(collision.id)).status,"draft");
+    const numbered=await make("quote");
+    await store.save(numbered.id,"quote",{...numbered.body,requestedNumber:"D-2026-010"},1,actor);
+    assert.equal(await store.issue(numbered.id,2,actor),"D-2026-010");
+    await store.transition(numbered.id,3,"accepted",null,actor);
+    const derivedId=randomUUID();await store.derive(numbered.id,derivedId,"standard",null,actor);
+    assert.equal((await store.get(derivedId)).body.requestedNumber, "");
+    const automatic=await make("quote");assert.equal(await store.issue(automatic.id,1,actor),"D-2026-011");
+    // Editing a client updates standalone drafts atomically, not issued snapshots
+    // or invoices whose customer is bound to an already accepted quote.
+    const customer=(await store.get(numbered.id)).body.client;
+    const quoteBefore=await store.get(numbered.id), linkedBefore=await store.get(derivedId);
+    const quotePdf=(await store.pdf(numbered.id)).bytes;
+    const clientQuote=randomUUID(), clientInvoice=randomUUID();
+    await store.save(clientQuote,"quote",{...quoteBefore.body,requestedNumber:"",client:customer},null,actor);
+    await store.save(clientInvoice,"invoice",{...quoteBefore.body,requestedNumber:"",client:customer},null,actor);
+    const previous=(await store.list()).clients.find(c=>c.id===customer.id)!;
+    const updated={...previous,name:"Client renommé",address:"Rue Nouvelle 12\n1700 Fribourg",email:"facturation@example.invalid"};
+    assert.equal(await store.saveClient(updated,previous,actor),2);
+    for(const id of [clientQuote,clientInvoice]){
+      const changed=await store.get(id);assert.deepEqual(changed.body.client,updated);assert.equal(changed.revision,2);assert.equal(changed.totalCents,quoteBefore.totalCents);
+    }
+    assert.deepEqual((await store.get(numbered.id)).body,quoteBefore.body);
+    assert.deepEqual((await store.pdf(numbered.id)).bytes,quotePdf);
+    assert.deepEqual((await store.get(derivedId)).body,linkedBefore.body);
+    await assert.rejects(()=>store.save(clientInvoice,"invoice",{...quoteBefore.body,client:previous},1,actor),/autre onglet/);
+    await assert.rejects(()=>store.saveClient({...updated,address:"Écrasement"},previous,actor),/autre onglet/);
+    await assert.rejects(()=>store.saveClient({...updated,email:"invalide"},updated,actor),/coordonnées du client/);
+    await assert.rejects(()=>store.saveClient({...updated,id:randomUUID()},updated,actor),/Client introuvable/);
+    assert.equal(await store.saveClient(updated,updated,actor),0,"saving unchanged coordinates leaves document revisions alone");
+    assert.equal((await store.get(clientInvoice)).revision,2);
+    assert.deepEqual((await store.list()).clients.find(c=>c.id===customer.id),updated);
+    // Reapplying the migration preserves business records and stored PDF bytes.
+    await pool.query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
+    await pool.query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+    assert.deepEqual((await store.pdf(quote.id)).bytes, originalPdf);
+  } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
+});

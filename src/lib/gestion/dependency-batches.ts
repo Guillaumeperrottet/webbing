@@ -113,7 +113,8 @@ export async function dependencyBatchData(requestedBy: string): Promise<BatchRes
 export async function refreshDependencyProgress() {
   const lock = await query("INSERT INTO ops_jobs(name,last_run) VALUES('dependency-progress',now()) ON CONFLICT(name) DO UPDATE SET last_run=now() WHERE ops_jobs.last_run<now()-interval '30 seconds' RETURNING name");
   if (!lock.rowCount) return;
-  const active = (await query<{ repository: string }>("SELECT DISTINCT repository FROM ops_dependency_tests WHERE status IN ('requested','running') ORDER BY repository LIMIT 6")).rows;
+  const active = (await query<{ repository: string }>(`SELECT repository FROM ops_dependency_tests WHERE status IN ('requested','running')
+    UNION SELECT repository FROM ops_dependency_approvals WHERE status='requested' ORDER BY repository LIMIT 6`)).rows;
   for (const { repository } of active) {
     try {
       await reconcileDependencyTests(await readDependencyApi(repository), repository);

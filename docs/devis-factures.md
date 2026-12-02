@@ -44,7 +44,7 @@ jamais à un document déjà émis.
 
 Une copie d’un document standard repart en brouillon, avec de nouvelles dates et
 un nouveau numéro à sa finalisation. Les coordonnées du client et de l’émetteur
-sont figées dans chaque document finalisé.
+sont conservées dans chaque version du document finalisé.
 
 ## Acomptes et soldes
 
@@ -68,8 +68,8 @@ et synchronisation Wisp ne font pas partie de cette première version.
 
 Les données, les paramètres et les événements commerciaux sont séparés du journal
 technique purgé après 90 jours. Le téléchargement d’un document émis renvoie les
-mêmes octets ; une modification ultérieure de coordonnées ou du générateur ne
-change pas ce PDF. Un déclencheur SQL protège aussi les contenus finalisés et
+mêmes octets pour une version donnée ; une modification ultérieure des paramètres
+ou du générateur ne change pas les PDF conservés. Un déclencheur SQL protège aussi les contenus finalisés et
 interdit la suppression des documents. L’export manuel vers Wisp reste à effectuer
 par Guillaume. La sauvegarde/restauration de la base privée conserve son propre
 cycle opérationnel, à vérifier séparément du téléchargement des PDF.
@@ -160,3 +160,24 @@ réintroduire les coordonnées précédentes. Les documents finalisés, les fact
 historiques importées et les factures liées à un devis gardent leurs coordonnées
 et leurs PDF d’origine. La mise à jour de la fiche est journalisée et un conflit
 entre deux modifications de coordonnées demande une actualisation.
+
+## Modifier un document finalisé
+
+Le bouton **Modifier** permet de corriger une facture ou un devis créé dans
+Webbing après sa finalisation. L’enregistrement conserve le numéro, archive le
+PDF précédent et crée une nouvelle version. Le bloc **Versions du PDF** permet
+de télécharger les anciennes versions, dont les dates, montants et coordonnées
+restent conservés. Les téléchargements de versions exigent aussi la session
+administrateur avec son second facteur.
+
+La migration additive `007-billing-document-versions.sql` prépare cet historique.
+Les archives sont protégées contre les modifications et suppressions ; le
+déclencheur de protection du document exige une archive exacte avant toute
+correction. Une erreur de génération PDF annule toute la transaction et un
+conflit entre deux onglets exige une actualisation.
+
+Les dates et échéances sont modifiables. Les prestations d’une facture payée
+restent protégées tant que son paiement n’est pas corrigé. Les factures issues
+d’un devis, et les devis ayant déjà des factures liées, gardent leurs montants
+et leur client. Un devis accepté ou refusé sans facture liée repasse en attente
+d’accord après modification. Les PDF historiques importés gardent leur original.

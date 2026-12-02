@@ -28,6 +28,7 @@ test("isolated PostgreSQL: numbering, snapshots, concurrent conversions and depo
   try {
     await pool.query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
     await pool.query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+    await pool.query(readFileSync("scripts/gestion/migrations/007-billing-document-versions.sql", "utf8"));
     await store.saveSettings({ ...defaultSettings, iban: "CH4431999123000889012", payeeAddress: "Adresse du titulaire\n1630 Bulle" }, actor);
     const quote = await make("quote");
     const [first, retry] = await Promise.all([store.issue(quote.id, 1, actor), store.issue(quote.id, 1, actor)]);
@@ -119,6 +120,7 @@ test("isolated PostgreSQL: numbering, snapshots, concurrent conversions and depo
     // Reapplying the migration preserves business records and stored PDF bytes.
     await pool.query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
     await pool.query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+    await pool.query(readFileSync("scripts/gestion/migrations/007-billing-document-versions.sql", "utf8"));
     assert.deepEqual((await store.pdf(quote.id)).bytes, originalPdf);
   } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });

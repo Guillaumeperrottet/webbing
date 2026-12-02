@@ -9,6 +9,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("settings"), data: z.unknown() }),
   z.object({ action: z.literal("client"), data: z.unknown(), previous: z.unknown() }),
   z.object({ action: z.literal("save"), id: z.uuid(), kind: z.enum(["quote", "invoice"]), revision: z.number().int().positive().nullable(), data: z.unknown() }),
+  z.object({ action: z.literal("revise"), id: z.uuid(), revision: z.number().int().positive(), data: z.unknown() }),
   z.object({ action: z.literal("issue"), id: z.uuid(), revision: z.number().int().positive() }),
   z.object({ action: z.literal("transition"), id: z.uuid(), revision: z.number().int().positive(), status: z.enum(["accepted", "refused", "paid", "issued", "cancelled"]), paidDate: z.string().nullable() }),
   z.object({ action: z.literal("derive"), quote: z.uuid(), id: z.uuid(), role: z.enum(["standard", "deposit", "balance"]), amountCents: z.number().int().positive().nullable() }),
@@ -28,6 +29,7 @@ export async function billingCommand(input: BillingCommand): Promise<{ ok: true;
       case "settings": await store.saveSettings(command.data, actor); break;
       case "client": updatedDrafts = await store.saveClient(command.data, command.previous, actor); break;
       case "save": id = await store.save(command.id, command.kind, command.data, command.revision, actor); break;
+      case "revise": await store.revise(command.id, command.revision, command.data, actor); id = command.id; break;
       case "issue": await store.issue(command.id, command.revision, actor); id = command.id; break;
       case "transition": await store.transition(command.id, command.revision, command.status, command.paidDate, actor); id = command.id; break;
       case "derive": id = await store.derive(command.quote, command.id, command.role, command.amountCents, actor); break;

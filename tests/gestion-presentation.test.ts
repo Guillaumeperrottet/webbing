@@ -4,6 +4,7 @@ import { applicationBackup, applicationCard, applicationHealth } from "../src/li
 import type { Application } from "../src/lib/gestion/data";
 import type { DependencyUpdate, Repository } from "../src/lib/gestion/github";
 import { dependencyDeliveryState, dependencyNextAction, dependencyRepositoryName, matchesDependencyFilter, suggestDependencyBatch, type DependencyDelivery } from "../src/lib/gestion/dependency-workflow";
+import { projectMonitorData } from "../src/lib/gestion/project-monitor";
 
 const now = Date.parse("2026-11-27T09:00:00Z");
 const recent = new Date(now - 60_000).toISOString();
@@ -16,6 +17,53 @@ function proposal(repository: string, number: number, changes: Partial<Dependenc
     test_status: null, test_error: null, test_url: null, test_head_sha: null, test_base_sha: null, test_failure_kind: null, ...changes };
 }
 const repos = ["a", "b", "c", "d"].map(name => ({ full_name: `example/${name}`, integration_id: "connected", last_error: null } as Repository));
+
+const monitoredRepo = { ...repos[0], last_sync_at: recent };
+const monitoredApp = { id: "prod-a", name: "a", repository: "https://github.com/example/a", environment: "production", health_state: "disponible", health_at: recent,
+  deployment_state: "READY", deployment_at: recent, ...backup, backup_required: true, url: "https://example.com" } as Application;
+
+test("an update proposal, including failed proposal tests, is maintenance rather than a production incident", () => {
+  const update = proposal("example/a", 1, { test_status: "failed", test_failure_kind: "preflight" });
+  const [project] = projectMonitorData([monitoredRepo], [update], [monitoredApp], now);
+  assert.equal(project.status, "updates");
+  assert.deepEqual(project.reasons, []);
+  assert.equal(project.applications[0].health.label, "Répond");
+  assert.equal(project.updates, 1);
+  assert.match(project.prompt, /versions majeures.*séparément/);
+});
+
+test("no open proposals cannot clear a stale or missing GitHub connection", () => {
+  assert.equal(projectMonitorData([monitoredRepo], [], [monitoredApp], now)[0].status, "clear");
+  for (const repo of [{ ...monitoredRepo, integration_id: null }, { ...monitoredRepo, last_error: "Access denied" }, { ...monitoredRepo, last_sync_at: new Date(now - 4 * 3_600_000).toISOString() }]) {
+    const [project] = projectMonitorData([repo], [], [monitoredApp], now);
+    assert.equal(project.status, "attention");
+    assert.notEqual(project.sync.state, "disponible");
+  }
+});
+
+test("production incidents, build failures and incomplete observations remain distinct", () => {
+  const incident = projectMonitorData([monitoredRepo], [], [{ ...monitoredApp, health_state: "incident" }], now)[0];
+  assert.equal(incident.status, "incident");
+  const build = projectMonitorData([monitoredRepo], [], [{ ...monitoredApp, deployment_state: "ERROR" }], now)[0];
+  assert.equal(build.status, "attention");
+  assert.equal(build.applications[0].health.state, "disponible");
+  const stale = projectMonitorData([monitoredRepo], [], [{ ...monitoredApp, health_state: "incident", health_at: new Date(now - 46 * 60_000).toISOString() }], now)[0];
+  assert.equal(stale.status, "attention");
+  const missingBackup = projectMonitorData([monitoredRepo], [], [{ ...monitoredApp, backup_state: "erreur" }], now)[0];
+  assert.equal(missingBackup.status, "attention");
+});
+
+test("production applications without a registered repository stay visible; staging is excluded", () => {
+  const unknown = { ...monitoredApp, id: "unregistered", name: "unknown", repository: null, url: null, health_state: null, health_at: null };
+  const staging = { ...monitoredApp, id: "staging", environment: "staging", health_state: "incident" };
+  const projects = projectMonitorData([monitoredRepo], [], [monitoredApp, unknown, staging], now);
+  assert.equal(projects.length, 2);
+  const unregistered = projects.find(project => project.name === "unknown")!;
+  assert.equal(unregistered.status, "attention");
+  assert.equal(unregistered.sync.label, "Non raccordé");
+  assert.ok(unregistered.reasons.some(reason => reason.includes("adresse de production à renseigner")));
+  assert.equal(projects.find(project => project.name === "a")?.applications.length, 1);
+});
 
 test("publication context matches the repository URLs stored in the application inventory", () => {
   for (const value of ["example/app", "https://github.com/example/app", "https://github.com/example/app.git", "https://github.com/example/app/"]) {

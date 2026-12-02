@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { confirmPublication, disconnectPublication, preparePublication, refreshPublications } from "@/app/gestion/actions";
 import { releaseLabels, type ReleaseConnection, type ReleaseHistory, type ReleasePreview } from "@/lib/gestion/release-state";
 
-export function PublicationPanel({ connections, history }: { connections: ReleaseConnection[]; history: ReleaseHistory[] }) {
+export function PublicationPanel({ connections, history, initialProject = "", contextRepository = "" }: { connections: ReleaseConnection[]; history: ReleaseHistory[]; initialProject?: string; contextRepository?: string }) {
   const id = useId(), router = useRouter();
-  const [project, setProject] = useState("");
+  const [project, setProject] = useState(() => connections.some(connection => connection.project_id === initialProject) ? initialProject : "");
   const [preview, setPreview] = useState<ReleasePreview | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
@@ -17,7 +17,8 @@ export function PublicationPanel({ connections, history }: { connections: Releas
   useEffect(() => { if (preview) heading.current?.focus(); }, [preview]);
   const active = new Set(history.filter(row => ["checking", "publishing", "safety_error"].includes(row.status)).map(row => row.proof.projectId));
   return <>
-    <details className="ops-panel ops-disclosure ops-manual-publication" open={!!preview}><summary><div><strong>Publier une version manuellement</strong><span>Pour les dépendances et les autres publications à confirmer</span></div><span className="ops-badge ops-state-protege">Confirmation + 2FA</span></summary>
+    {contextRepository && <div className="ops-publication-context"><Link href={`/gestion?${new URLSearchParams({ vue: "dependances", depot: contextRepository })}`}>← Retour aux mises à jour de {contextRepository.split("/")[1]}</Link><p>Vérifie le build final de l’application et l’ensemble des changements inclus depuis sa dernière mise en ligne.</p></div>}
+    <details className="ops-panel ops-disclosure ops-manual-publication" open={!!preview || !!contextRepository || !!initialProject}><summary><div><strong>Publier une version manuellement</strong><span>Pour les dépendances et les autres publications à confirmer</span></div><span className="ops-badge ops-state-protege">Confirmation + 2FA</span></summary>
     <section className="ops-panel ops-panel-padded ops-batch-panel" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Publier une version</h2>
       {!preview ? <>
@@ -33,7 +34,7 @@ export function PublicationPanel({ connections, history }: { connections: Releas
           </select>
           <button className="ops-button ops-button-primary" disabled={pending || !project}>{pending ? "Vérification de la version…" : "Préparer la publication"}</button>
         </form>
-        {!connections.length && <p className="ops-notice">L’accès Vercel de publication doit être raccordé dans <Link href="/gestion?vue=connexions">Connexions</Link>.</p>}
+        {!connections.length && <p className="ops-notice">{contextRepository ? <>Ce projet n’a pas de publication manuelle disponible dans Webbing. Consulte son suivi dans <a href={`https://vercel.com/guillaumes-projects-faaa7c9a/${encodeURIComponent(contextRepository.split('/')[1])}/deployments`} target="_blank" rel="noopener noreferrer">Vercel</a> ou vérifie ses accès dans <Link href="/gestion?vue=connexions">Connexions</Link>.</> : <>L’accès Vercel de publication doit être raccordé dans <Link href="/gestion?vue=connexions">Connexions</Link>.</>}</p>}
       </> : <>
         <h3 tabIndex={-1} ref={heading}>Confirmer la mise en ligne de {preview.name}</h3>
         <dl className="ops-release-summary"><div><dt>Version à publier</dt><dd><code>{preview.sha}</code></dd></div><div><dt>Version remplacée</dt><dd><code>{preview.previousSha}</code></dd></div><div><dt>Domaines concernés</dt><dd>{preview.domains.join(", ")}</dd></div></dl>

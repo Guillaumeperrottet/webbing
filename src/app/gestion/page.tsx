@@ -16,13 +16,14 @@ import { Overview } from "@/components/gestion/overview";
 import { ApplicationDirectory } from "@/components/gestion/application-directory";
 import { BackupView } from "@/components/gestion/backups";
 import { applicationCard, displayDate as date } from "@/lib/gestion/presentation";
-import { dependencyTestState } from "@/lib/gestion/dependency-test-state";
 import { ownerPublicationRules } from "@/lib/gestion/owner-releases";
 import { OwnerPublicationStatus } from "@/components/gestion/owner-publications";
 import { MobileNavigation } from "@/components/gestion/navigation";
 import { navigationGroups } from "@/lib/gestion/navigation";
 import { dependencyDeliveries } from "@/lib/gestion/dependency-deliveries";
 import { dependencyRepositoryName } from "@/lib/gestion/dependency-workflow";
+import { projectMonitorData } from "@/lib/gestion/project-monitor";
+import { ProjectMonitorDashboard } from "@/components/gestion/project-monitor";
 export const maxDuration=180;
 
 const sections = [
@@ -31,21 +32,23 @@ const sections = [
 ] as const;
 function Badge({ label, state }: { label: string; state: string }) { return <span className={`ops-badge ops-state-${state}`}>{label}</span>; }
 function Name({ app }: { app: Application }) { return <div className="ops-app-name"><span className="ops-app-initial" aria-hidden="true">{app.name[0].toUpperCase()}</span><div><strong>{app.name}</strong><span className="ops-muted">{app.environment === "staging" ? "Staging" : "Production"}{app.url ? ` · ${new URL(app.url).hostname}` : " · Domaine à renseigner"}</span></div></div>; }
-export default async function Gestion({ searchParams }: { searchParams: Promise<{ vue?: string; filtre?: string; page?: string; depot?: string; recherche?: string; application?: string; retour?: string }> }) {
+export default async function Gestion({ searchParams }: { searchParams: Promise<{ vue?: string; filtre?: string; page?: string; depot?: string; recherche?: string; application?: string; retour?: string; mode?: string }> }) {
   const session = await requireAdmin();
   const params=await searchParams;
   const requested = params.vue || "ensemble";
   const view = sections.find((s) => s[0] === requested)?.[0] || "ensemble";
   const title = sections.find((s) => s[0] === view)![1];
-  const [{ apps, collectors, audit }, providerConnections, databaseProjects, deploymentHistory, dependencies, batches, publications, releases, personalRules, deliveries] = await Promise.all([overview(), view === "connexions" ? integrations() : Promise.resolve([]), ["bases", "connexions"].includes(view) ? supabaseProjects() : Promise.resolve([]), view === "deploiements" ? deployments() : Promise.resolve([]), dependencyData(), view === "dependances" ? dependencyBatchData(session.user.email) : Promise.resolve([]), ["deploiements", "connexions"].includes(view) ? releaseConnections() : Promise.resolve([]), view === "deploiements" ? releaseHistory(session.user.email) : Promise.resolve([]), ownerPublicationRules(), view === "dependances" ? dependencyDeliveries() : Promise.resolve([])]);
+  const manualDependencies = view === "dependances" && params.mode === "manuel";
+  const [{ apps, collectors, audit }, providerConnections, databaseProjects, deploymentHistory, dependencies, batches, publications, releases, personalRules, deliveries] = await Promise.all([overview(), view === "connexions" ? integrations() : Promise.resolve([]), ["bases", "connexions"].includes(view) ? supabaseProjects() : Promise.resolve([]), view === "deploiements" ? deployments() : Promise.resolve([]), dependencyData(), manualDependencies ? dependencyBatchData(session.user.email) : Promise.resolve([]), ["deploiements", "connexions"].includes(view) ? releaseConnections() : Promise.resolve([]), view === "deploiements" ? releaseHistory(session.user.email) : Promise.resolve([]), ownerPublicationRules(), manualDependencies ? dependencyDeliveries() : Promise.resolve([])]);
   const returnRepository = dependencies.repositories.find(repo => repo.full_name === params.retour)?.full_name || "";
   const repositoryPublications = publications.filter(publication => apps.some(app => dependencyRepositoryName(app.repository) === returnRepository && app.environment === "production" && app.vercel_id === publication.project_id));
   const initialProject = publications.find(publication => publication.project_id === params.application)?.project_id || (repositoryPublications.length === 1 ? repositoryPublications[0].project_id : "");
   const now = Date.now();
   const cards = apps.map(app => applicationCard(app, now));
+  const projectHealth = projectMonitorData(dependencies.repositories, dependencies.updates, apps, now);
   const navigationCounts: Record<string, number> = {
     applications: cards.filter(app => app.environment === "production" && app.needsAttention).length,
-    dependances: dependencies.updates.filter(update => dependencyTestState(update) === "failed").length,
+    dependances: projectHealth.filter(project => ["incident", "attention"].includes(project.status)).length,
   };
   return <div className="ops-shell">
     <aside className="ops-sidebar"><Link href="/gestion" className="ops-wordmark">webbing<span>gestion</span></Link><p className="ops-sidebar-caption">Ton centre de contrôle</p>
@@ -56,9 +59,9 @@ export default async function Gestion({ searchParams }: { searchParams: Promise<
       <div className="ops-sidebar-bottom"><div><ShieldCheck size={17} aria-hidden="true" /><span>Session protégée par 2FA</span></div><Logout /><Link href="/">Ouvrir le site Webbing</Link></div>
     </aside>
     <div className="ops-workspace"><header className="ops-topbar"><MobileNavigation view={view} counts={navigationCounts} email={session.user.email} /><span className="ops-breadcrumb">Gestion<span aria-hidden="true">/</span><strong>{title}</strong></span><div className="ops-topbar-actions"><span className="ops-user">{session.user.email}<ShieldCheck size={17} aria-label="Double authentification validée" /></span></div></header>
-      <div className="ops-content"><div className="ops-page-heading"><div><p className="ops-eyebrow">WEBBING GESTION</p><h1>{title}</h1><p className="ops-lead">{view === "ensemble" ? "L’essentiel de ta production, les priorités et tes accès utiles." : view === "sauvegardes" ? "Savoir ce qui est sauvegardé, et quand." : view === "dependances" ? "Les mises à jour proposées, leurs contrôles et tes validations." : view === "maintenance" ? "Les versions et les automatismes repérés dans tes projets." : view === "connexions" ? "Raccorder tes outils et suivre leurs rapports." : view === "securite" ? "Un accès réservé, vérifié à chaque session." : view === "journal" ? "Les dernières vérifications et opérations de gestion." : "Production et staging, avec leurs accès utiles."}</p></div>{["ensemble", "applications"].includes(view) && <Refresh />}</div>
+      <div className="ops-content"><div className="ops-page-heading"><div><p className="ops-eyebrow">WEBBING GESTION</p><h1>{title}</h1><p className="ops-lead">{view === "ensemble" ? "L’essentiel de ta production, les priorités et tes accès utiles." : view === "sauvegardes" ? "Savoir ce qui est sauvegardé, et quand." : view === "dependances" ? "L’état de tes projets, les points à vérifier et les mises à jour à reprendre dans Codex." : view === "maintenance" ? "Les versions et les automatismes repérés dans tes projets." : view === "connexions" ? "Raccorder tes outils et suivre leurs rapports." : view === "securite" ? "Un accès réservé, vérifié à chaque session." : view === "journal" ? "Les dernières vérifications et opérations de gestion." : "Production et staging, avec leurs accès utiles."}</p></div>{["ensemble", "applications"].includes(view) && <Refresh />}</div>
       {view === "ensemble" && <Overview apps={apps} updates={dependencies.updates} personalPublishing={personalRules.some(rule => rule.enabled)} />}
-      {view === "dependances" && <DependencyView {...dependencies} batches={batches} deliveries={deliveries} filter={params.filtre} page={Number(params.page)} repository={params.depot} search={params.recherche}/>}
+      {view === "dependances" && (manualDependencies ? <DependencyView {...dependencies} batches={batches} deliveries={deliveries} filter={params.filtre} page={Number(params.page)} repository={params.depot} search={params.recherche}/> : <ProjectMonitorDashboard key={`${params.depot || ""}:${params.filtre || ""}`} projects={projectHealth} initialRepository={params.depot} initialFilter={params.filtre} />)}
       {view === "deploiements" && <><OwnerPublicationStatus rules={personalRules}/><PublicationPanel key={`${initialProject}:${returnRepository}`} connections={returnRepository ? repositoryPublications : publications} history={releases} initialProject={initialProject} contextRepository={returnRepository}/><DeploymentView items={deploymentHistory}/></>}
       {view === "bases" && <SupabaseView projects={databaseProjects}/>}
       {view === "applications" && <><ApplicationDirectory key={`applications:${params.filtre || "all"}`} apps={cards} initialAttention={params.filtre === "attention"} /><p className="ops-notice">« Répond » confirme une réponse HTTP correcte. Les services internes, paiements et tâches planifiées demandent leurs propres contrôles.</p></>}

@@ -90,7 +90,7 @@ test("private access enforces invitation, two factors, per-session verification 
   const dashboard = await client.send("/gestion"); assert.equal(dashboard.status,200);
   const html = await dashboard.text(); assert.match(html,/Vue d’ensemble/); assert.match(html,/selfkey/);
   assert.doesNotMatch(html,/googletagmanager|G-E7P0FVYQSZ|\/insights\/script/);
-  const dependencies=await client.send("/gestion?vue=dependances");assert.equal(dependencies.status,200);assert.match(await dependencies.text(),/Configuration des dépôts/);
+  const dependencies=await client.send("/gestion?vue=dependances");assert.equal(dependencies.status,200);assert.match(await dependencies.text(),/Suivi des projets/);
   assert.notEqual((await stale.send("/gestion")).status,200,"old password-only session stays unverified after enrollment");
   for(const action of ["prepareTestsBatch","confirmTestsBatch","refreshTestsProgress","preparePublication","confirmPublication","refreshPublications","disconnectPublication"]){const response=await stale.action(action);assert.equal(response.status,303);assert.equal(response.headers.get("location"),"/gestion/verification");await response.text();}
   assert.equal((await stale.send("/api/gestion/agent")).status,401);

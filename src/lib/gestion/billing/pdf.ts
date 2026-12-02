@@ -31,6 +31,7 @@ export async function renderBillingPdf(document: BillingDocument): Promise<Buffe
   doc.font("bold").fontSize(20).fillColor(ink).text(label, 300, 57, { width: 247, align: "right" });
   doc.fontSize(12).text(document.number || (body.requestedNumber ? `BROUILLON · ${body.requestedNumber}` : "BROUILLON"), 300, 85, { width: 247, align: "right" });
   if (draft) doc.font("regular").fontSize(9).fillColor(grey).text("Aperçu · document non émis", 300, 105, { width: 247, align: "right" });
+  if (!draft && (document.pdfVersion || 1) > 1) doc.font("regular").fontSize(9).fillColor(grey).text(`Version ${document.pdfVersion}`, 300, 105, { width: 247, align: "right" });
   regular().text(issuer.name, 48, 118, { width: 230 }).text(issuer.address, { width: 230, lineGap: 0 });
   doc.moveDown(0.4).fillColor(grey).text([issuer.phone, issuer.email, issuer.website].filter(Boolean).join("\n"), { width: 230, lineGap: 0 });
   const leftEnd = doc.y;
@@ -91,7 +92,7 @@ export async function renderBillingPdf(document: BillingDocument): Promise<Buffe
     if (preview) doc.font("bold").fontSize(8).fillColor(accent).text("EXEMPLE · ESPACE D’ESSAI", 48, 770, { width: 499, align: "right", lineBreak: false });
     doc.moveTo(48, 785).lineTo(547, 785).lineWidth(0.5).stroke(line);
     doc.font("regular").fontSize(8).fillColor(grey).text(`${issuer.name} · ${issuer.email}`, 48, 796, { width: 370, lineBreak: false });
-    doc.text(`${draft ? "Brouillon · " : ""}${i + 1} / ${pages.count}`, 430, 796, { width: 117, align: "right", lineBreak: false });
+    doc.text(`${draft ? "Brouillon · " : (document.pdfVersion || 1) > 1 ? `Version ${document.pdfVersion} · ` : ""}${i + 1} / ${pages.count}`, 430, 796, { width: 117, align: "right", lineBreak: false });
   }
   doc.end();
   return result;

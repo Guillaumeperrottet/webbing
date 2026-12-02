@@ -9,8 +9,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!session || !verified) return new Response("Accès privé requis.", { status: session ? 403 : 401 });
   const { id } = await context.params;
   if (!z.uuid().safeParse(id).success) return new Response("Document introuvable.", { status: 404 });
+  const requestedVersion = new URL(request.url).searchParams.get("version");
+  if (requestedVersion !== null && !/^[1-9]\d{0,6}$/.test(requestedVersion)) return new Response("Version invalide.", {status:400});
   try {
-    const { bytes, filename } = await billing().pdf(id);
+    const { bytes, filename } = await billing().pdf(id, requestedVersion === null ? undefined : Number(requestedVersion));
     const inline = new URL(request.url).searchParams.get("apercu") === "1";
     return new Response(new Uint8Array(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${filename}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (error) {

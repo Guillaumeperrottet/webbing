@@ -18,6 +18,7 @@ async function main() {
   await database().query(readFileSync("scripts/gestion/migrations/004-owner-publications.sql", "utf8"));
   await database().query(readFileSync("scripts/gestion/migrations/005-billing.sql", "utf8"));
   await database().query(readFileSync("scripts/gestion/migrations/006-imported-invoices.sql", "utf8"));
+  await database().query(readFileSync("scripts/gestion/migrations/007-billing-document-versions.sql", "utf8"));
   console.log("Schéma de gestion, devis, factures et authentification vérifiés.");
   await database().end();
 }

@@ -15,7 +15,7 @@ test("historical invoice import is idempotent, immutable and isolated from new n
   const store=new BillingStore(pool,async()=>Buffer.from("%PDF-fixture"));
   const actor="import-qa@example.invalid";
   try {
-    for (const name of ["005-billing.sql","006-imported-invoices.sql"]) await pool.query(readFileSync("scripts/gestion/migrations/"+name,"utf8"));
+    for (const name of ["005-billing.sql","006-imported-invoices.sql","007-billing-document-versions.sql"]) await pool.query(readFileSync("scripts/gestion/migrations/"+name,"utf8"));
     const source=await PDFDocument.create(),font=await source.embedFont(StandardFonts.Helvetica);
     source.addPage().drawText("Original invoice",{font});source.addPage().drawText("Excluded page",{font});
     const bytes=await source.save();

@@ -38,10 +38,11 @@ export type DocumentRole = "standard" | "deposit" | "balance";
 export type BillingDocument = {
   id: string; kind: DocumentKind; status: DocumentStatus; role: DocumentRole; number: string | null;
   origin?: "imported"; sourceFilename?: string;
-  revision: number; body: DocumentBody; issuer: BillingSettings; totalCents: number;
+  pdfVersion?: number; revision: number; body: DocumentBody; issuer: BillingSettings; totalCents: number;
   sourceQuote: string | null; sourceNumber: string | null; issuedAt: string | null; paidDate: string | null;
 };
-export type BillingData = { settings: BillingSettings; clients: BillingClient[]; documents: BillingDocument[] };
+export type BillingVersion = { documentId: string; version: number; date: string; totalCents: number; archivedAt: string };
+export type BillingData = { settings: BillingSettings; clients: BillingClient[]; documents: BillingDocument[]; versions?: BillingVersion[] };
 export const defaultSettings: BillingSettings = {
   name: "Webbing · Guillaume Perrottet", address: "Rue de Battentin 1\n1630 Bulle\nSuisse", phone: "079 341 40 74", email: "gp@webbing.ch", website: "www.webbing.ch",
   payee: "Guillaume Perrottet", payeeAddress: "", iban: "", paymentTerms: "Paiement à 30 jours par virement bancaire.",

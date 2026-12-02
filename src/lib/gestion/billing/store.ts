@@ -2,10 +2,10 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
-import { BillingError, addDays, assertIssuable, assertTransition, clientSchema, defaultSettings, parseBody, settingsSchema, swissToday, totals, validDate, importedInvoiceSchema, pdfFilename, type BillingData, type BillingDocument, type DocumentBody, type DocumentKind, type DocumentRole, type DocumentStatus } from "./model";
+import { BillingError, addDays, assertIssuable, assertTransition, clientSchema, defaultSettings, parseBody, settingsSchema, swissToday, totals, validDate, importedInvoiceSchema, pdfFilename, type BillingData, type BillingDocument, type BillingVersion, type DocumentBody, type DocumentKind, type DocumentRole, type DocumentStatus } from "./model";
 
-const columns = `id,kind,status,role,number,revision,body,issuer,total_cents AS "totalCents",source_quote AS "sourceQuote",source_number AS "sourceNumber",issued_at::text AS "issuedAt",paid_date::text AS "paidDate"`;
-const importColumns = `id,'invoice'::text AS kind,status,'standard'::text AS role,number,revision,body,issuer,total_cents AS "totalCents",NULL::uuid AS "sourceQuote",NULL::text AS "sourceNumber",imported_at::text AS "issuedAt",paid_date::text AS "paidDate",'imported'::text AS origin,source_filename AS "sourceFilename"`;
+const columns = `id,kind,status,role,number,pdf_version AS "pdfVersion",revision,body,issuer,total_cents AS "totalCents",source_quote AS "sourceQuote",source_number AS "sourceNumber",issued_at::text AS "issuedAt",paid_date::text AS "paidDate"`;
+const importColumns = `id,'invoice'::text AS kind,status,'standard'::text AS role,number,1::int AS "pdfVersion",revision,body,issuer,total_cents AS "totalCents",NULL::uuid AS "sourceQuote",NULL::text AS "sourceNumber",imported_at::text AS "issuedAt",paid_date::text AS "paidDate",'imported'::text AS origin,source_filename AS "sourceFilename"`;
 export class BillingStore {
   constructor(private readonly pool: Pool, private readonly render: (document: BillingDocument) => Promise<Buffer>) {}
   private async transaction<T>(work: (client: PoolClient) => Promise<T>) {
@@ -19,13 +19,14 @@ export class BillingStore {
   }
   async settings() { return (await this.pool.query("SELECT data FROM ops_billing_settings WHERE id=true")).rows[0]?.data || { ...defaultSettings }; }
   async list(): Promise<BillingData> {
-    const [settings, clients, documents, imports] = await Promise.all([
+    const [settings, clients, documents, imports, versions] = await Promise.all([
       this.settings(),
       this.pool.query("SELECT data || jsonb_build_object('id',id) AS data FROM ops_billing_clients ORDER BY lower(data->>'name')"),
       this.pool.query<BillingDocument>(`SELECT ${columns} FROM ops_billing_documents ORDER BY created_at DESC`),
       this.pool.query<BillingDocument>(`SELECT ${importColumns} FROM ops_billing_imported_invoices`),
+      this.pool.query<BillingVersion>('SELECT document_id AS "documentId",version,body->>\'date\' AS date,total_cents AS "totalCents",archived_at::text AS "archivedAt" FROM ops_billing_document_versions ORDER BY version DESC'),
     ]);
-    return { settings, clients: clients.rows.map(row => row.data), documents: [...documents.rows, ...imports.rows].sort((a,b) => b.body.date.localeCompare(a.body.date) || (b.issuedAt || "").localeCompare(a.issuedAt || "")) };
+    return { settings, versions: versions.rows, clients: clients.rows.map(row => row.data), documents: [...documents.rows, ...imports.rows].sort((a,b) => b.body.date.localeCompare(a.body.date) || (b.issuedAt || "").localeCompare(a.issuedAt || "")) };
   }
   async saveSettings(input: unknown, actor: string) {
     const parsed = settingsSchema.safeParse(input);
@@ -101,6 +102,36 @@ export class BillingStore {
       else await client.query("INSERT INTO ops_billing_documents(id,kind,body,issuer,total_cents) VALUES($1,$2,$3,$4,$5)", [id, kind, JSON.stringify(body), JSON.stringify(issuer), total]);
       await this.event(client, id, current ? "saved" : "created", actor);
       return id;
+    });
+  }
+  async revise(id: string, revision: number, input: unknown, actor: string) {
+    const body = parseBody(input);
+    return this.transaction(async client => {
+      const document = await this.lock(client, id);
+      this.revision(document, revision);
+      if (!document.number || !["issued", "accepted", "refused", "paid"].includes(document.status)) throw new BillingError("Ce document ne peut pas être modifié. Utilise le brouillon ou crée une copie.");
+      if ((body.requestedNumber || "") !== (document.body.requestedNumber || "")) throw new BillingError("Le numéro d’un document finalisé est conservé.");
+      if (isDeepStrictEqual(body, document.body)) return document.pdfVersion || 1;
+      const financial = (b: DocumentBody) => ({ client: b.client, items: b.items, discountCents: b.discountCents, deductions: b.deductions });
+      const financialChanged = !isDeepStrictEqual(financial(body), financial(document.body));
+      const linked = document.kind === "quote" && (await client.query("SELECT id FROM ops_billing_documents WHERE source_quote=$1 AND status<>'cancelled' LIMIT 1", [id])).rowCount;
+      if ((document.sourceQuote || linked) && financialChanged) throw new BillingError("Les montants et le client restent liés au devis et à ses factures. Les dates et remarques peuvent être corrigées.");
+      if (document.status === "paid" && financialChanged) throw new BillingError("Pour modifier les prestations d’une facture payée, corrige d’abord l’état de son paiement.");
+      if (document.paidDate && body.date > document.paidDate) throw new BillingError("La date de facture ne peut pas être postérieure au paiement enregistré.");
+      if (!document.sourceQuote && body.deductions.length) throw new BillingError("Les acomptes sont déduits depuis le devis d’origine.");
+      if (!isDeepStrictEqual(body.client, document.body.client)) {
+        body.client = { ...body.client, id: body.client.id || randomUUID() };
+        await client.query("INSERT INTO ops_billing_clients(id,data) VALUES($1,$2) ON CONFLICT(id) DO NOTHING", [body.client.id, JSON.stringify(body.client)]);
+      }
+      const total = totals(body).total;
+      assertIssuable({ ...document, body, totalCents: total });
+      const status = document.kind === "quote" && ["accepted", "refused"].includes(document.status) && !linked ? "issued" : document.status;
+      const version = (document.pdfVersion || 1) + 1;
+      const pdf = await this.render({ ...document, body, totalCents: total, status, pdfVersion: version });
+      await client.query("INSERT INTO ops_billing_document_versions(document_id,version,revision,number,status,body,issuer,total_cents,pdf,issued_at,paid_date,actor) SELECT id,pdf_version,revision,number,status,body,issuer,total_cents,pdf,issued_at,paid_date,$2 FROM ops_billing_documents WHERE id=$1", [id, actor]);
+      await client.query("UPDATE ops_billing_documents SET body=$2,total_cents=$3,pdf=$4,status=$5,pdf_version=pdf_version+1,revision=revision+1,updated_at=now() WHERE id=$1", [id, JSON.stringify(body), total, pdf, status]);
+      await this.event(client, id, "revised", actor, `Version ${version} · PDF précédent conservé`);
+      return version;
     });
   }
   async issue(id: string, revision: number, actor: string) {
@@ -237,10 +268,16 @@ export class BillingStore {
       return meta.id;
     });
   }
-  async pdf(id: string) {
+  async pdf(id: string, version?: number) {
+    if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) throw new BillingError("Version introuvable.");
+    if (version !== undefined) {
+      const archived = (await this.pool.query<{pdf:Buffer;number:string}>("SELECT pdf,number FROM ops_billing_document_versions WHERE document_id=$1 AND version=$2", [id, version])).rows[0];
+      if (archived) return { bytes: archived.pdf, filename: pdfFilename(archived.number).replace(/\.pdf$/, `-v${version}.pdf`) };
+    }
     const row = (await this.pool.query<BillingDocument & { pdf: Buffer | null }>(`SELECT ${columns},pdf FROM ops_billing_documents WHERE id=$1`, [id])).rows[0]
       || (await this.pool.query<BillingDocument & { pdf: Buffer }>(`SELECT ${importColumns},pdf FROM ops_billing_imported_invoices WHERE id=$1`, [id])).rows[0];
     if (!row) throw new BillingError("Document introuvable.");
+    if (version !== undefined && (row.pdfVersion !== version || !row.number)) throw new BillingError("Version introuvable.");
     return { bytes: row.pdf || await this.render(row), filename: row.number ? pdfFilename(row.number) : `brouillon-${row.kind === "quote" ? "devis" : "facture"}.pdf` };
   }
 }

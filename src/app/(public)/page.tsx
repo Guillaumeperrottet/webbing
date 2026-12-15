@@ -33,13 +33,13 @@ export default function HomePage() {
         <p className="section-kicker">Quelques collaborations</p>
         <div className="work-clients" aria-label="Quelques collaborations">
           {[
-            ["/trust/pattus.svg", "Pattùs Hotel"], ["/trust/logo-potentille.png", "Potentille"],
+            ["/brands/pattus-wordmark-20261215.svg", "Pattùs Hotel"], ["/trust/logo-potentille.png", "Potentille"],
             ["/trust/lodges.png", "Lodges"], ["/trust/alpha.png", "Alpha Hotel"],
             ["/trust/dipiaza.png", "Dipiaza"], ["/trust/logo-campus.png", "Campus"],
             ["/trust/graphomouv.png", "Graphomouv", "https://graphomouv.ch/"],
           ].map(([src, name, href]) => href
             ? <a key={src} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name} (nouvel onglet)`}><Image src={src} alt={name} width={112} height={64} /></a>
-            : <Image key={src} src={src} alt={name} width={112} height={64} />)}
+            : <Image key={src} src={src} alt={name} className={name === "Pattùs Hotel" ? "pattus-current-wordmark" : undefined} width={112} height={64} />)}
         </div>
       </div>
 

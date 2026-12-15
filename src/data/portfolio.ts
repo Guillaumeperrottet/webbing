@@ -91,10 +91,10 @@ export const showcaseProjects = [
   {
     id: "pattus-hotel", name: "Pattùs Hotel", url: "https://www.pattushotel.ch/fr", category: "Hôtel & restaurant", application: false, year: "2026",
     benefit: "Séjourner, travailler et se retrouver au bord du lac.",
-    description: "À Saint-Aubin-Sauges, Pattùs réunit hôtel, restaurant, bar et espaces de séminaires au bord du lac de Neuchâtel. Le site multilingue présente les différentes façons de vivre le lieu et donne accès aux réservations de séjour et de table.",
+    description: "À Saint-Aubin-Sauges, Pattùs réunit hôtel, restaurant, bar, séminaires et activités au bord du lac de Neuchâtel. Son nouveau site en français, anglais, allemand et italien présente les chambres, le bien-être et les sorties dans la région, avec un accès à la réservation de séjour.",
     features: ["Hôtel et restaurant", "Séminaires et événements", "Réservation en ligne"],
-    // Positioning: /fr, /fr/restaurant-bar and /fr/seminaires-evenements, read 2026-11-02.
-    screens: [{ label: "Site de Pattùs Hotel", src: "/projects/usage/pattus-home-current.jpg", alt: "Le site de Pattùs Hotel, au bord du lac de Neuchâtel", width: 1440, height: 900 }],
+    // Redesigned /fr homepage, navigation and four language links checked 2026-12-15.
+    screens: [{ label: "Site de Pattùs Hotel", src: "/projects/pattus-home-20261215-desktop.jpg", alt: "Le nouveau site de Pattùs Hotel, avec la réception et son comptoir en bois", width: 1425, height: 891 }],
   },
   ...websites.map((project) => ({
     ...project,

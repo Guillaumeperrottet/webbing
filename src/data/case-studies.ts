@@ -116,23 +116,21 @@ export const caseStudies: readonly ProjectCaseStudy[] = [
     facts: [
       {
         label: "Le besoin",
-        text: "Faire découvrir un lieu de vie qui réunit chambres, restaurant, bar, séminaires et événements, au bord du lac de Neuchâtel à Saint-Aubin-Sauges.",
+        text: "Faire découvrir un lieu de vie qui réunit chambres, restaurant, bar, séminaires et activités, au bord du lac de Neuchâtel à Saint-Aubin-Sauges.",
       },
       {
         label: "Notre rôle",
-        text: "Nous avons développé le site multilingue, à partir de la conception de Pierre & Théo.",
+        text: "Nous avons développé le nouveau site en français, anglais, allemand et italien, à partir de la conception de Pierre & Théo.",
       },
       {
         label: "Le parcours disponible",
-        text: "Les visiteurs explorent les chambres, la table et les espaces de séminaires. Les réservations de séjour passent par Mews et celles du restaurant par Zenchef.",
+        text: "Les visiteurs explorent les chambres, la restauration, les séminaires, le bien-être et les idées de sorties dans la région. La réservation de séjour s’ouvre dans Mews.",
       },
     ],
     credits: "Conception : Pierre & Théo. Développement : Webbing.",
     proof: { label: "Découvrir les chambres de Pattùs", href: "https://www.pattushotel.ch/fr/chambres" },
-    // Positioning re-read 2026-11-02 on /fr, /fr/restaurant-bar (Zenchef)
-    // and /fr/seminaires-evenements. Preserve Pierre & Théo's conception credit.
-    // Sources: https://www.pattushotel.ch/fr (address, sections, Mews links and
-    // explicit conception/development credits), /fr/chambres and
-    // /fr/seminaires-evenements. Multilingual scope is documented in portfolio.ts.
+    // Redesigned https://www.pattushotel.ch/fr checked 2026-12-15:
+    // sections, four languages, Mews reservation link and footer credits.
+    // Preserve Pierre & Théo's conception credit.
   },
 ];

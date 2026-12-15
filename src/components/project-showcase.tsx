@@ -196,7 +196,7 @@ export function ProjectShowcase() {
                         {project.id === "selfcamp" ? <Image src="/brands/selfcamp.png" alt="Selfcamp" width={4500} height={4500} sizes="205px" />
                           : project.id === "openwind" ? <Image src="/brands/openwind.png" alt="Openwind" width={2000} height={300} sizes="240px" />
                           : project.id === "mypapers" ? <Image src="/brands/mypapers.svg" alt="Mypapers" width={558} height={160} />
-                          : project.id === "pattus-hotel" ? <Image src="/brands/pattus.svg" alt={project.name} width={115} height={30} />
+                          : project.id === "pattus-hotel" ? <Image src="/brands/pattus-wordmark-20261215.svg" alt={project.name} width={797} height={226} />
                           : project.id === "alpha-hotel" ? <Image src="/brands/alpha-hotel.png" alt={project.name} width={646} height={146} sizes="260px" />
                           : project.id === "coachingbymarie" ? <Image src="/brands/coaching-by-marie.png" alt={project.name} width={2255} height={151} sizes="320px" />
                           : project.id === "graphomouv" ? <Image src="/brands/graphomouv.png" alt={project.name} width={1200} height={497} sizes="210px" />

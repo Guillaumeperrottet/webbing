@@ -4,4 +4,4 @@ export const shareImageAlt = "Webbing, studio web indépendant à Bulle : sites 
 
 export const siteUrl = "https://www.webbing.ch/";
 // Update for substantive public content changes, never merely for a new build.
-export const publicContentUpdatedAt = "2026-11-27";
+export const publicContentUpdatedAt = "2026-12-15";

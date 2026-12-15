@@ -31,9 +31,10 @@ export const projectPresentations = {
     secondaryScreenshot: { label: "Plan interactif", framing: "plan", src: "/projects/mypapers/plan-real-anonymized.jpg", width: 1463, height: 1075, alt: "Mypapers : plan du Camping du Lac et suivi d’un équipement, avec un code fictif" },
   },
   "pattus-hotel": {
-    description: "Un site multilingue pour découvrir l’hôtel, le restaurant et les espaces de séminaires au bord du lac.",
+    description: "Un site en quatre langues pour découvrir l’hôtel, le restaurant, les séminaires et les activités autour du lac de Neuchâtel.",
     features: ["Site multilingue", "Chambres et restaurant", "Réservation en ligne"],
-    screenshot: { src: "/projects/usage/pattus-home-current.jpg", width: 1440, height: 900, alt: "Page d’accueil de Pattùs Hotel au bord du lac de Neuchâtel", mobile: { src: "/projects/static/pattus-mobile.jpg", width: 375, height: 812 } },
+    // Redesigned homepage captured on https://www.pattushotel.ch/fr, 2026-12-15.
+    screenshot: { src: "/projects/pattus-home-20261215-desktop.jpg", width: 1425, height: 891, alt: "Nouvelle page d’accueil de Pattùs Hotel : la réception, le comptoir en bois et la navigation du site", mobile: { src: "/projects/pattus-home-20261215-mobile.jpg", width: 375, height: 812 } },
   },
   "alpha-hotel": {
     description: "Un site pour présenter les chambres, les studios et les espaces de travail d’Alpha Hotel, à Fribourg.",
